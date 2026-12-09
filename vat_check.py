@@ -26,6 +26,7 @@ def check(facts: dict, oa_skill: dict) -> dict:
         "oa_skill_name": oa_skill.get("name"),
         "tier": tier,
         "verifier": verifier,
+        "approval": oa_skill.get("approval"),
         "source": oa_skill.get("source"),
     }
 
@@ -45,11 +46,11 @@ def check(facts: dict, oa_skill: dict) -> dict:
         if abs(facts["vat_rate"] - std) < 0.001:
             return {**base, "status": "ok",
                     "headline": f"Correct domestic VAT ({std:.0%})",
-                    "detail": f"{sc} domestic supply taxed at the verified standard rate {std:.0%}.",
+                    "detail": f"{sc} domestic supply taxed at the loaded standard rate {std:.0%}.",
                     "rule_cited": f"{sc} domestic supply → standard rate {std:.0%}."}
         return {**base, "status": "warn",
-                "headline": f"VAT rate looks wrong (invoice {facts['vat_rate']:.0%} vs verified {std:.0%})",
-                "detail": f"Invoice applied {facts['vat_rate']:.0%}; the verified {sc} standard rate is {std:.0%}.",
+                "headline": f"VAT rate looks wrong (invoice {facts['vat_rate']:.0%} vs expected {std:.0%})",
+                "detail": f"Invoice applied {facts['vat_rate']:.0%}; the loaded {sc} standard rate is {std:.0%}.",
                 "rule_cited": f"{sc} domestic supply → standard rate {std:.0%}."}
 
     # --- Intra-EU B2B supply ---------------------------------------------
