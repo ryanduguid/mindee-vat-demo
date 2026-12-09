@@ -7,8 +7,10 @@ client returns bundled sample responses that mirror the live shape so the demo
 runs end to end.
 
 Exposes the two calls the VAT pipeline needs:
-  - start(intent, jurisdiction)  -> which verified skill(s) govern this question
-  - get_skill(slug)              -> the rules + tier + named verifier
+  - start(intent, jurisdiction)  -> which skill(s) govern this question
+  - get_skill(slug)              -> rules, tier, and per-skill approval metadata
+                                    (status: "approved" | "not_yet_approved",
+                                    label, and accountant object when approved)
 """
 
 from __future__ import annotations
@@ -77,8 +79,31 @@ class OAClient:
         return json.loads(text)
 
 
+def format_trust(meta: dict, *, live: bool) -> str:
+    """Format skill attribution, keeping sample fixtures separate from live approval."""
+    if not live:
+        return "bundled sample fixture, not accountant sign-off"
+    tier = meta.get("tier")
+    prefix = f"tier {tier}, " if tier is not None else ""
+    approval = meta.get("approval")
+    if isinstance(approval, dict) and approval.get("status") == "approved":
+        accountant = approval.get("accountant")
+        name = accountant.get("name") if isinstance(accountant, dict) else None
+        name = name.strip() if isinstance(name, str) else ""
+        if name:
+            return f"{prefix}approved by {name}"
+    return f"{prefix}live skill, not yet accountant-approved"
+
+
 # --- Bundled sample responses (mirror live MCP shape) ----------------------
-# Values that come from the live MCP are marked <<from live MCP>>.
+# Illustrative fixtures only — mock responses carry no accountant sign-off.
+# Live, every value (including per-skill approval metadata) comes from get_skill.
+
+_SAMPLE_APPROVAL = {
+    "status": "sample_fixture",
+    "label": "bundled sample fixture, not live accountant sign-off",
+    "accountant": None,
+}
 
 _MOCK_START = {
     "MT": {
@@ -95,15 +120,13 @@ _MOCK_START = {
 }
 
 _MOCK_SKILL = {
-    # Malta has a named lead verifier in OpenAccountants (Michael Cutajar, the
-    # MT jurisdiction lead), so the demo shows the full trust line. Live, these
-    # fields come straight from get_skill.
     "mt-vat-place-of-supply": {
         "slug": "mt-vat-place-of-supply",
         "name": "Malta — VAT place of supply & reverse charge",
         "jurisdiction": "MT",
-        "tier": 1,  # <<from live MCP>>
-        "verifier": "Michael Cutajar, CPA (Malta)",  # <<from live MCP>>
+        "tier": 1,
+        "verifier": None,
+        "approval": dict(_SAMPLE_APPROVAL),
         "rules": {
             # Illustrative — production reads these from the skill markdown / via an LLM.
             "standard_rate": 0.18,
@@ -118,6 +141,7 @@ _MOCK_SKILL = {
         "jurisdiction": "EU",
         "tier": 2,
         "verifier": None,
+        "approval": dict(_SAMPLE_APPROVAL),
         "rules": {"standard_rate": None, "intra_eu_b2b": "reverse_charge"},
         "source": "https://www.openaccountants.com/skills",
     },

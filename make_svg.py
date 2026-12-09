@@ -8,6 +8,7 @@ For an animated GIF instead, see demo.tape (needs `vhs`).
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from xml.sax.saxutils import escape
@@ -48,7 +49,12 @@ def color_for(line: str) -> str:
 
 def main() -> int:
     out = subprocess.run(
-        [sys.executable, "pipeline.py"], capture_output=True, text=True
+        [sys.executable, "pipeline.py"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"},
     ).stdout.rstrip("\n")
     lines = out.split("\n")
 
@@ -74,7 +80,7 @@ def main() -> int:
         y += LINE_H
     parts.append("</svg>")
 
-    with open("demo.svg", "w") as fh:
+    with open("demo.svg", "w", encoding="utf-8") as fh:
         fh.write("\n".join(parts))
     print(f"wrote demo.svg ({width}x{height}, {len(lines)} lines)")
     return 0

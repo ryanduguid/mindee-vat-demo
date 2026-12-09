@@ -17,7 +17,7 @@ import sys
 
 import mindee_client
 import vat_check
-from oa_client import OAClient
+from oa_client import OAClient, format_trust
 
 STATUS = {"ok": "✅", "warn": "⚠️ ", "info": "ℹ️ "}
 
@@ -35,7 +35,7 @@ def run_one(source: str, oa: OAClient) -> None:
           f"({facts['vat_rate']:.0%})"
           + (f" · customer VAT ID {facts['customer_vat_id']}" if facts['customer_vat_id'] else ""))
 
-    # 2. OpenAccountants — which verified rules govern this?
+    # 2. OpenAccountants — which skill governs this?
     plan = oa.start("Check VAT treatment on a cross-border invoice", facts["supplier_country"] or "EU")
     slug = (plan.get("skills_to_load") or [None])[0]
     skill = oa.get_skill(slug) if slug else {}
@@ -44,21 +44,18 @@ def run_one(source: str, oa: OAClient) -> None:
     verdict = vat_check.check(facts, skill)
 
     # 4. Report
-    tier = verdict.get("tier")
-    verifier = verdict.get("verifier")
-    trust = (f"tier {tier}"
-             + (f", signed off by {verifier}" if verifier else ", no named verifier yet"))
+    trust = format_trust(verdict, live=oa.live)
     print(f"    OpenAccountants → {verdict.get('oa_skill_name') or 'VAT rules'}  ({trust})")
     print(f"    {STATUS.get(verdict['status'], '')} {verdict['headline']}")
     print(f"       {verdict['detail']}")
     print(f"       rule: {verdict['rule_cited']}")
     if verdict["status"] == "warn":
-        print("       → handoff: request_accountant_review (route to the named jurisdiction lead)")
+        print("       → handoff: request_accountant_review (route to a qualified accountant)")
 
 
 def main(argv: list[str]) -> int:
     oa = OAClient()
-    mode = "LIVE" if oa.live else "MOCK (set OA_MCP_TOKEN + MINDEE_API_KEY to go live)"
+    mode = "LIVE" if oa.live else "MOCK (bundled sample fixture; set OA_MCP_TOKEN + MINDEE_API_KEY for live MCP rules)"
     print(f"Mindee → OpenAccountants · VAT-on-invoices demo  [{mode}]")
 
     if "--pdf" in argv:
